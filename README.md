@@ -15,7 +15,7 @@ Phase 1 is implemented as a local PETSCII terminal shell:
 
 Phase 2 adds a static host harness over VICE SwiftLink/ACIA emulation:
 
-- Node static harness over RS232, with a pipe-backed path as the primary VICE integration and a raw TCP socket path kept for debugging
+- Node static harness over RS232, with the socket-backed VICE path as the reliable integration on this machine
 - framed serial protocol between the C64 app and host
 - host handshake, command submission, and transcript/status updates
 
@@ -52,10 +52,10 @@ Keyboard input is pinned to a repo-local VICE setup:
   Starts the static phase-2 host harness.
 
 - `make run-phase2`
-  Launches the separate phase-2 binary with SwiftLink/ACIA enabled against the pipe-backed static harness.
+  Launches the separate phase-2 binary with SwiftLink/ACIA enabled against the socket-backed static harness.
 
 - `make run-phase2-socket`
-  Launches the C64 UI against the raw TCP socket harness path that is still under investigation in VICE.
+  Alias for the same socket-backed phase-2 launcher.
 
 - `make verify-input`
   Injects `HELLO` after the shell is live and captures `build/vice-input-verify.png`.
@@ -67,10 +67,10 @@ Keyboard input is pinned to a repo-local VICE setup:
   Injects enough commands to force transcript scrolling and captures `build/vice-scroll-verify.png`.
 
 - `make verify-phase2`
-  Runs the pipe-backed static harness, injects `PING` after the shell is live, and captures `build/vice-phase2-verify.png`.
+  Runs the socket-backed static harness, injects `PING` after the shell is live, and captures `build/vice-phase2-verify.png`.
 
 - `make verify-phase2-socket`
-  Runs the raw TCP socket harness path and captures `build/vice-phase2-verify.png`.
+  Alias for the same socket-backed verification flow.
 
 ## Next Phase
 

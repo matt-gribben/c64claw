@@ -110,6 +110,7 @@ main_loop
         jsr acia_service
         .endif
         jsr poll_keyboard
+        jsr animate_thinking
         jsr wait_frame
         jmp main_loop
 
@@ -748,6 +749,7 @@ submit_nonempty
         jsr append_command_line
         lda host_connected
         beq submit_no_host
+        jsr start_thinking
         jsr send_input_line_frame
         ldx #<status_sent
         ldy #>status_sent
@@ -790,11 +792,18 @@ dispatch_check_ping
         jsr match_command_ping
         bcc dispatch_no_match
         .if ENABLE_ACIA
+        lda host_connected
+        beq dispatch_ping_no_host
+        jsr start_thinking
         jsr send_ping_frame
         ldx #<status_ping
         ldy #>status_ping
         jsr set_status_text
         jsr update_status_display
+        jmp dispatch_ping_done
+dispatch_ping_no_host
+        jsr append_system_line_pending
+dispatch_ping_done
         .else
         jsr append_system_line_pending
         .endif
@@ -898,10 +907,16 @@ acia_service_done
 
 wait_frame
 wait_frame_bottom
+        .if ENABLE_ACIA
+        jsr acia_poll
+        .endif
         lda RASTER_LINE
         cmp #$ff
         bne wait_frame_bottom
 wait_frame_top
+        .if ENABLE_ACIA
+        jsr acia_poll
+        .endif
         lda RASTER_LINE
         bne wait_frame_top
         rts
@@ -1015,19 +1030,13 @@ frame_write_checked
         jmp acia_write_byte
 
 acia_write_byte
+        pha
+acia_wait_tdre
+        lda ACIA_STATUS
+        and #ACIA_STATUS_TDRE
+        beq acia_wait_tdre
+        pla
         sta ACIA_DATA
-        jsr acia_tx_delay
-        rts
-
-acia_tx_delay
-        ldx #$18
-acia_tx_delay_outer
-        ldy #$20
-acia_tx_delay_inner
-        dey
-        bne acia_tx_delay_inner
-        dex
-        bne acia_tx_delay_outer
         rts
 
 protocol_receive_byte
@@ -1177,6 +1186,10 @@ rx_reset_then_maybe_magic1
         jmp rx_after_reset_magic1
 
 dispatch_received_frame
+        lda thinking_active
+        beq dispatch_received_frame_ready
+        jsr stop_thinking
+dispatch_received_frame_ready
         ldy rx_length
         lda #0
         sta rx_payload,y
@@ -1347,6 +1360,73 @@ append_about_line_2
         ldx #<line_about_2
         ldy #>line_about_2
         jmp append_line
+
+start_thinking
+        lda thinking_active
+        bne start_thinking_done
+        lda #0
+        sta thinking_phase
+        sta thinking_tick
+        lda transcript_line
+        sta thinking_row
+        ldx #<line_thinking_0
+        ldy #>line_thinking_0
+        jsr append_line
+        lda #1
+        sta thinking_active
+start_thinking_done
+        rts
+
+stop_thinking
+        lda thinking_active
+        beq stop_thinking_done
+        lda thinking_row
+        clc
+        adc #TRANSCRIPT_START
+        sta draw_row
+        lda #0
+        sta draw_col
+        ldx #<blank_row
+        ldy #>blank_row
+        jsr draw_string
+        lda #0
+        sta thinking_active
+        sta thinking_phase
+        sta thinking_tick
+stop_thinking_done
+        rts
+
+animate_thinking
+        lda thinking_active
+        beq animate_thinking_done
+        inc thinking_tick
+        lda thinking_tick
+        and #$07
+        bne animate_thinking_done
+        lda thinking_phase
+        clc
+        adc #1
+        and #$03
+        sta thinking_phase
+        tax
+        lda thinking_line_lo,x
+        sta line_ptr_lo
+        lda thinking_line_hi,x
+        sta line_ptr_hi
+        lda thinking_row
+        clc
+        adc #TRANSCRIPT_START
+        sta draw_row
+        lda #0
+        sta draw_col
+        ldx #<blank_row
+        ldy #>blank_row
+        jsr draw_string
+        ldx line_ptr_lo
+        ldy line_ptr_hi
+        jsr draw_string
+animate_thinking_done
+        rts
 
 append_line
         stx line_ptr_lo
@@ -1638,6 +1718,18 @@ line_about_1
 line_about_2
         .text "OPENCLAW ADAPTER COMES IN PHASE 3"
         .byte 0
+line_thinking_0
+        .text "THINKING"
+        .byte 0
+line_thinking_1
+        .text "THINKING."
+        .byte 0
+line_thinking_2
+        .text "THINKING.."
+        .byte 0
+line_thinking_3
+        .text "THINKING..."
+        .byte 0
 status_waiting
         .text "WAITING FOR HOST SOCKET"
         .byte 0
@@ -1724,6 +1816,14 @@ line_ptr_lo
         .byte 0
 line_ptr_hi
         .byte 0
+thinking_active
+        .byte 0
+thinking_row
+        .byte 0
+thinking_phase
+        .byte 0
+thinking_tick
+        .byte 0
 debug_keycode
         .byte 0
 debug_getin
@@ -1751,6 +1851,10 @@ keyboard_scan_bits
         .byte $01, $02, $04, $08, $10, $20, $40, $80
 keyboard_row_offsets
         .byte 0, 8, 16, 24, 32, 40, 48, 56
+thinking_line_lo
+        .byte <line_thinking_0, <line_thinking_1, <line_thinking_2, <line_thinking_3
+thinking_line_hi
+        .byte >line_thinking_0, >line_thinking_1, >line_thinking_2, >line_thinking_3
 status_buffer
         .fill STATUS_MAX_LEN, ' '
         .byte 0

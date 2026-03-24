@@ -11,6 +11,11 @@ function sanitizeText(text) {
 
 function linesForCommand(command) {
   switch (command) {
+    case 'HELLO':
+      return [
+        ['status', 'HOST PROCESSED COMMAND'],
+        ['output', 'HEY I AM OPENCLAW WAIT AM I IN A C64?']
+      ];
     case 'HELP':
       return [
         ['output', 'HOST COMMANDS HELP STATUS PING'],

@@ -21,6 +21,6 @@ exec x64sc \
   -acia1 \
   -acia1mode 1 \
   -acia1base 0xde00 \
-  -myaciadev 0 \
-  -rsdev1baud 9600 \
-  -rsdev1 "127.0.0.1:25232"
+  -myaciadev 2 \
+  -rsdev3baud 9600 \
+  -rsdev3 "127.0.0.1:25232"

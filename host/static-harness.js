@@ -7,7 +7,7 @@ const { createStaticProvider } = require('./providers/static-provider');
 const HOST = process.env.C64CLAW_HOST || '127.0.0.1';
 const PORT = Number(process.env.C64CLAW_PORT || '25232');
 const RAW_LOG = process.env.C64CLAW_RAW_LOG === '1';
-const BYTE_DELAY_MS = Number(process.env.C64CLAW_BYTE_DELAY_MS || '2');
+const BYTE_DELAY_MS = Number(process.env.C64CLAW_BYTE_DELAY_MS || '40');
 
 const server = net.createServer((socket) => {
   console.log('[harness] client connected');

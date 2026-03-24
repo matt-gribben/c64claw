@@ -11,7 +11,7 @@ const KIND_TO_TYPE = {
   pong: MessageType.PONG
 };
 
-function createSession({ provider, sendBytes, logPrefix, rawLog = false, byteDelayMs = 2 }) {
+function createSession({ provider, sendBytes, logPrefix, rawLog = false, byteDelayMs = 40 }) {
   let txSeq = 0;
   let txChain = Promise.resolve();
 
