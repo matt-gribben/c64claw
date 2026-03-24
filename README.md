@@ -1,77 +1,80 @@
 # c64claw
 
-Assembly-first Commodore 64 frontend for OpenClaw, developed against VICE on this machine.
+`c64claw` is an assembly-first Commodore 64 terminal frontend for OpenClaw, built and tested against VICE.
 
-## Current Status
+## Status
 
-Phase 1 is implemented as a local PETSCII terminal shell:
+Current repo state:
 
-- branded boot splash
-- transcript window
-- status row
-- command buffer
-- local command handling for `HELP`, `ABOUT`, and `CLEAR`
-- local input submission path verified in VICE
+- phase 1 local PETSCII UI is working
+- phase 2 static host harness over SwiftLink/ACIA is working on this machine through the socket-backed VICE path
+- boot now uses a multicolor OpenClaw splash derived from the official pixel lobster asset
 
-Phase 2 adds a static host harness over VICE SwiftLink/ACIA emulation:
+The current app includes:
 
-- Node static harness over RS232, with the socket-backed VICE path as the reliable integration on this machine
-- framed serial protocol between the C64 app and host
-- host handshake, command submission, and transcript/status updates
-
-Keyboard input is pinned to a repo-local VICE setup:
-
-- `vice/c64sc-local.cfg` provides a clean local resource baseline
-- `vice/gtk3_sym_us_local.vkm` pins the project to the stock GTK symbolic US map, with room for local overrides if needed
-- `run-ui`, `run-kbd-diag`, and phase-2 launchers all use the same config/keymap path
+- multicolor startup splash
+- transcript area, status row, and command buffer
+- local commands: `HELP`, `ABOUT`, `CLEAR`
+- static host responses with a framed serial protocol
+- keyboard diagnostics and repeatable VICE verification scripts
 
 ## Tooling
 
-- assembler: repo-local `64tass` bootstrap
+- assembler: repo-local `64tass`
 - emulator: `x64sc`
+- host harness: Node.js
 - build system: `make`
 
-## Commands
+Keyboard input is pinned to repo-local VICE config so runs are deterministic on this machine:
 
-- `make build`
-  Builds `build/c64claw-ui.prg`.
+- `vice/c64sc-local.cfg`
+- `vice/gtk3_sym_us_local.vkm`
 
-- `make build-phase2`
-  Builds the phase-2 binary explicitly.
+## Quick Start
 
-- `make run-ui`
-  Launches the UI-only binary in VICE.
+Build the UI PRG:
 
-- `make run-kbd-diag`
-  Launches the standalone CIA keyboard diagnostic.
+```bash
+make build
+```
 
-- `make screenshot`
-  Captures the shell UI to `build/vice-ui.png`.
+Run the local UI:
 
-- `make run-harness`
-  Starts the static phase-2 host harness.
+```bash
+make run-ui
+```
 
-- `make run-phase2`
-  Launches the separate phase-2 binary with SwiftLink/ACIA enabled against the socket-backed static harness.
+Run phase 2 with the static harness:
 
-- `make run-phase2-socket`
-  Alias for the same socket-backed phase-2 launcher.
+Terminal 1:
 
-- `make verify-input`
-  Injects `HELLO` after the shell is live and captures `build/vice-input-verify.png`.
+```bash
+make run-harness
+```
 
-- `make verify-editor`
-  Injects an edited command sequence (`HELO`, cursor-left, insert `L`) and captures `build/vice-editor-verify.png`.
+Terminal 2:
 
-- `make verify-scroll`
-  Injects enough commands to force transcript scrolling and captures `build/vice-scroll-verify.png`.
+```bash
+make run-phase2
+```
 
-- `make verify-phase2`
-  Runs the socket-backed static harness, injects `PING` after the shell is live, and captures `build/vice-phase2-verify.png`.
+## Useful Commands
 
-- `make verify-phase2-socket`
-  Alias for the same socket-backed verification flow.
+- `make build-phase2` builds the phase-2 PRG
+- `make run-kbd-diag` runs the standalone CIA keyboard diagnostic
+- `make screenshot` captures the UI shell to `build/vice-ui.png`
+- `make verify-input` verifies local input submission
+- `make verify-editor` verifies cursor editing behavior
+- `make verify-scroll` verifies transcript scrolling
+- `make verify-phase2` verifies the socket-backed phase-2 handshake path
 
-## Next Phase
+## Repo Layout
 
-Phase 3 will replace the static harness responses with an OpenClaw-backed adapter.
+- `src/` contains the 6502 assembly sources
+- `host/` contains the static harness and protocol code
+- `scripts/` contains bootstrap, run, verification, and asset-generation scripts
+- `vice/` contains pinned VICE config and keymap files
+
+## Next Step
+
+Phase 3 will replace the static harness provider with an OpenClaw-backed adapter while keeping the C64-side protocol shape intact.

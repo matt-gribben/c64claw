@@ -1,4 +1,9 @@
 build/
 tools/bin/
 tools/src/
-
+*.lst
+*.png
+*.log
+*.out
+*.tmp
+.DS_Store
