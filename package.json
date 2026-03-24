@@ -1,0 +1,10 @@
+{
+  "name": "c64claw",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Phase-2 static harness for c64claw",
+  "scripts": {
+    "harness": "node host/static-harness.js"
+  }
+}
+

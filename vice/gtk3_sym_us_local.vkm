@@ -1,0 +1,4 @@
+# Local symbolic keymap for this repo.
+# Start from the stock GTK symbolic US map and keep local overrides here.
+
+!INCLUDE /usr/share/vice/C64/gtk3_sym.vkm
