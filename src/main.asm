@@ -7,6 +7,12 @@ BORDER_COLOR       = $d020
 BACKGROUND_COLOR   = $d021
 TEXT_COLOR         = $0286
 RASTER_LINE        = $d012
+VIC_CTRL1          = $d011
+VIC_CTRL2          = $d016
+VIC_MEMPTR         = $d018
+CIA2_PRA           = $dd00
+BOOT_SCREEN_RAM    = $4400
+BOOT_BITMAP_RAM    = $6000
 
 ACIA_DATA          = $de00
 ACIA_STATUS        = $de01
@@ -96,9 +102,10 @@ start
         lda #COLOR_LIGHT_GREY
         sta TEXT_COLOR
 
-        jsr clear_screen
+        jsr save_vic_state
         jsr show_boot_screen
         jsr boot_delay
+        jsr restore_vic_text_mode
         jsr init_state
         .if ENABLE_ACIA
         jsr acia_init
@@ -134,41 +141,135 @@ init_state
         rts
 
 show_boot_screen
-        jsr clear_screen
-        ldx #<boot_title
-        ldy #>boot_title
-        lda #6
-        sta draw_row
-        lda #9
-        sta draw_col
-        jsr draw_string
-
-        ldx #<boot_subtitle
-        ldy #>boot_subtitle
-        lda #10
-        sta draw_row
-        lda #7
-        sta draw_col
-        jsr draw_string
-
-        ldx #<boot_phase
-        ldy #>boot_phase
-        lda #14
-        sta draw_row
-        lda #11
-        sta draw_col
-        jsr draw_string
+        jsr enter_boot_bitmap_mode
+        jsr load_boot_bitmap
         rts
 
 boot_delay
-        ldx #$30
-boot_delay_outer
+        lda #32
+        sta boot_delay_hi
+        lda #0
+        sta boot_delay_lo
+boot_delay_loop
         ldy #$ff
 boot_delay_inner
         dey
         bne boot_delay_inner
+        dec boot_delay_lo
+        lda boot_delay_lo
+        cmp #$ff
+        bne boot_delay_loop
+        dec boot_delay_hi
+        lda boot_delay_hi
+        bne boot_delay_loop
+        rts
+
+save_vic_state
+        lda VIC_CTRL1
+        sta saved_vic_ctrl1
+        lda VIC_CTRL2
+        sta saved_vic_ctrl2
+        lda VIC_MEMPTR
+        sta saved_vic_memptr
+        lda CIA2_PRA
+        sta saved_cia2_pra
+        rts
+
+enter_boot_bitmap_mode
+        lda saved_cia2_pra
+        and #$fc
+        ora #$02
+        sta CIA2_PRA
+        lda #$3b
+        sta VIC_CTRL1
+        lda #$18
+        sta VIC_CTRL2
+        lda #$18
+        sta VIC_MEMPTR
+        lda #COLOR_BLUE
+        sta BACKGROUND_COLOR
+        lda #COLOR_BLUE
+        sta BORDER_COLOR
+        rts
+
+restore_vic_text_mode
+        lda saved_cia2_pra
+        sta CIA2_PRA
+        lda saved_vic_ctrl1
+        sta VIC_CTRL1
+        lda saved_vic_ctrl2
+        sta VIC_CTRL2
+        lda saved_vic_memptr
+        sta VIC_MEMPTR
+        rts
+
+load_boot_bitmap
+        lda #<boot_bitmap_data
+        sta ZP_SOURCE_PTR
+        lda #>boot_bitmap_data
+        sta ZP_SOURCE_PTR+1
+        lda #<BOOT_BITMAP_RAM
+        sta ZP_DEST_PTR
+        lda #>BOOT_BITMAP_RAM
+        sta ZP_DEST_PTR+1
+        ldx #31
+        jsr copy_full_pages
+        ldy #0
+copy_boot_bitmap_tail
+        lda (ZP_SOURCE_PTR),y
+        sta (ZP_DEST_PTR),y
+        iny
+        cpy #64
+        bcc copy_boot_bitmap_tail
+
+        lda #<boot_screen_data
+        sta ZP_SOURCE_PTR
+        lda #>boot_screen_data
+        sta ZP_SOURCE_PTR+1
+        lda #<BOOT_SCREEN_RAM
+        sta ZP_DEST_PTR
+        lda #>BOOT_SCREEN_RAM
+        sta ZP_DEST_PTR+1
+        ldx #3
+        jsr copy_full_pages
+        ldy #0
+copy_boot_screen_tail
+        lda (ZP_SOURCE_PTR),y
+        sta (ZP_DEST_PTR),y
+        iny
+        cpy #232
+        bcc copy_boot_screen_tail
+
+        lda #<boot_colorram_data
+        sta ZP_SOURCE_PTR
+        lda #>boot_colorram_data
+        sta ZP_SOURCE_PTR+1
+        lda #<COLOR_RAM
+        sta ZP_DEST_PTR
+        lda #>COLOR_RAM
+        sta ZP_DEST_PTR+1
+        ldx #3
+        jsr copy_full_pages
+        ldy #0
+copy_boot_colorram_tail
+        lda (ZP_SOURCE_PTR),y
+        sta (ZP_DEST_PTR),y
+        iny
+        cpy #232
+        bcc copy_boot_colorram_tail
+        rts
+
+copy_full_pages
+        ldy #0
+copy_full_pages_loop
+        lda (ZP_SOURCE_PTR),y
+        sta (ZP_DEST_PTR),y
+        iny
+        bne copy_full_pages_loop
+        inc ZP_SOURCE_PTR+1
+        inc ZP_DEST_PTR+1
         dex
-        bne boot_delay_outer
+        bne copy_full_pages
         rts
 
 draw_shell
@@ -1582,6 +1683,8 @@ ascii_check_space
         beq ascii_colon
         cmp #'.'
         beq ascii_period
+        cmp #'*'
+        beq ascii_asterisk
         cmp #'?'
         beq ascii_question
         lda #$20
@@ -1600,6 +1703,9 @@ ascii_colon
         rts
 ascii_period
         lda #$2e
+        rts
+ascii_asterisk
+        lda #$2a
         rts
 ascii_question
         lda #$3f
@@ -1632,16 +1738,6 @@ row_color_hi
         .byte >(COLOR_RAM+10*40), >(COLOR_RAM+11*40), >(COLOR_RAM+12*40), >(COLOR_RAM+13*40), >(COLOR_RAM+14*40)
         .byte >(COLOR_RAM+15*40), >(COLOR_RAM+16*40), >(COLOR_RAM+17*40), >(COLOR_RAM+18*40), >(COLOR_RAM+19*40)
         .byte >(COLOR_RAM+20*40), >(COLOR_RAM+21*40), >(COLOR_RAM+22*40), >(COLOR_RAM+23*40), >(COLOR_RAM+24*40)
-
-boot_title
-        .text "C64 OPENCLAW TERMINAL"
-        .byte 0
-boot_subtitle
-        .text "PETSCII FRONTEND FOR VICE"
-        .byte 0
-boot_phase
-        .text "PHASE 2 STATIC HARNESS"
-        .byte 0
 
 title_bar
         .text " C64 OPENCLAW TERMINAL                "
@@ -1788,6 +1884,10 @@ hello_retry_lo
         .byte 0
 hello_retry_hi
         .byte 0
+boot_delay_lo
+        .byte 0
+boot_delay_hi
+        .byte 0
 tx_seq
         .byte 0
 frame_type
@@ -1862,3 +1962,17 @@ input_buffer
         .fill INPUT_MAX_LEN, 0
 rx_payload
         .fill FRAME_PAYLOAD_MAX+1, 0
+saved_vic_ctrl1
+        .byte 0
+saved_vic_ctrl2
+        .byte 0
+saved_vic_memptr
+        .byte 0
+saved_cia2_pra
+        .byte 0
+boot_bitmap_data
+        .binary "generated/boot_bitmap.bin"
+boot_screen_data
+        .binary "generated/boot_screen.bin"
+boot_colorram_data
+        .binary "generated/boot_colorram.bin"
